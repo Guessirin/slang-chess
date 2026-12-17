@@ -99,10 +99,11 @@ void imageMain(uint2 dispatchThreadID: SV_DispatchThreadID)
         //uv.y = -uv.y;
 
         vec2 p = (dispatchThreadID.xy * 2.0f - screenSize.xy) / (float)screenSize.y;
-		float tau = float.getPi() * 2.0;
-		float a = atan2(p.x,p.y);
-		float r = length(p)*0.75;
-		vec2 uv = vec2(a / tau, r);
+		//float tau = float.getPi() * 2.0;
+		//float a = atan2(p.x,p.y);
+		//float r = length(p)*0.75;
+		//vec2 uv = vec2(a / tau, r);
+        vec2 uv = p;
 
         // Camera setup
         float3 ro = float3(0.0, 0.25, 1.3);
