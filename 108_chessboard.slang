@@ -1,0 +1,44 @@
+import rendering;
+
+// Renders a single pixel of the 8x8 chessboard
+float4 renderChessboard(int2 pixelCoord)
+{
+    uint width, height;
+    outputTexture.GetDimensions(width, height);
+
+    // Normalize pixel coordinates to [0.0, 1.0] and flip Y so row 0 is at the bottom
+    float2 uv = float2(pixelCoord) / float2(width, height);
+    uv.y = 1.0 - uv.y;
+
+    // Fit the square board in the center of the viewport
+    float aspect = float(width) / float(height);
+    float2 boardUV = uv;
+    if (aspect > 1.0)
+        boardUV.x = (uv.x - 0.5) * aspect + 0.5;
+    else
+        boardUV.y = (uv.y - 0.5) / aspect + 0.5;
+
+    // Draw a dark background outside the 8x8 board area
+    if (boardUV.x < 0.0 || boardUV.x > 1.0 || boardUV.y < 0.0 || boardUV.y > 1.0)
+    {
+        return float4(0.12, 0.12, 0.14, 1.0);
+    }
+
+    // Divide the board into an 8x8 grid
+    int2 square = int2(floor(boardUV * 8.0));
+
+    // Alternate light and dark squares (a1 is dark when sum is even)
+    bool isLightSquare = ((square.x + square.y) % 2) != 0;
+
+    float3 lightColor = float3(0.93, 0.85, 0.71); // Cream
+    float3 darkColor  = float3(0.46, 0.58, 0.34); // Classic tournament green
+
+    return float4(isLightSquare ? lightColor : darkColor, 1.0);
+}
+
+[shader("compute")]
+[numthreads(16, 16, 1)]
+void imageMain(uint3 dispatchThreadID : SV_DispatchThreadID)
+{
+    drawPixel(dispatchThreadID.xy, renderChessboard);
+}
