@@ -106,7 +106,7 @@ void imageMain(uint2 dispatchThreadID: SV_DispatchThreadID)
         vec2 uv = p;
 
         // Camera setup
-        float3 ro = float3(0.0, 0.25, 1.3);
+        float3 ro = float3(0.0, 0.25, 2.3);
         float3 rd = normalize(float3(uv, -1.4));
 
         // Raymarch loop
