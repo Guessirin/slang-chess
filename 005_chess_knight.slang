@@ -62,6 +62,10 @@ float3x3 rotateY(float angle)
 
 float mapKnight(float3 p)
 {
+    float angle = time * 0.8;
+    float c = cos(angle);
+    float s = sin(angle);
+    p.xz = float2(c * p.x - s * p.z, s * p.x + c * p.z);
     // Slow rotation around Y-axis
     p = mul(rotateY(0.6), p);
 
