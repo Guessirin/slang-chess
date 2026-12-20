@@ -27,6 +27,13 @@ float smax(float a, float b, float k)
     return -smin(-a, -b, k);
 }
 
+float2x2 rot2D(float a)
+{
+    float s = sin(a);
+    float c = cos(a);
+    return float2x2(c, -s, s, c);
+}
+
 // Capsule / tapered segment SDF
 float sdCapsule(float3 p, float3 a, float3 b, float r1, float r2)
 {
@@ -95,9 +102,32 @@ float2 mapScene(float3 p)
 
     // 3. Ears & Mane Ridge
     float dEar = sdCapsule(q, float3(0.14, 0.58, -0.05), float3(0.18, 0.88, -0.12), 0.09, 0.02);
-    float dMane = sdCapsule(p, float3(0.0, 0.55, -0.25), float3(0.0, -0.65, -0.42), 0.12, 0.16);
+
+
+    //float dMane = sdCapsule(p, float3(0.0, 0.55, -0.25), float3(0.0, -0.65, -0.42), 0.12, 0.16);
     knight = smin(knight, dEar, 0.06);
-    knight = smin(knight, dMane, 0.08);
+    //knight = smin(knight, dMane, 0.08);
+
+        // 3. Sculpted Thorn / Layered Mane along the back crest
+    float mane = 1e5;
+    for (int i = 0; i < 7; i++)
+    {
+        float t = float(i) / 5.0;
+        // Arc along the back of the neck up to the crown
+        float yPos = lerp(-0.62, 0.42, t);
+        float zPos = -0.60 + sin(t * 3.14159) * -0.08 + t * 0.14;
+        float size = lerp(0.14, 0.19, sin(t * 2.5 + 0.4));
+
+        float3 qTuft = p - float3(0.0, yPos, zPos);
+        qTuft.yz = mul(rot2D(-0.65 - t * 0.45), qTuft.yz);
+        // Tapered fin/thorn tuft
+        float tuft = sdRoundCone(qTuft, size * 0.85, 0.015, size * 2.1);
+        tuft = max(tuft, abs(qTuft.x) - 0.055); // Flatten into a sharp mane ridge
+        mane = smin(mane, tuft, 0.035);
+    }
+    knight = smin(knight, mane, 0.0045);
+
+
 
     // 4. CARVE EYE SOCKETS (CSG Smooth Subtraction)
     // Positioned symmetrically using `q` (abs(p.x))
