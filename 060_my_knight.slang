@@ -43,6 +43,29 @@ float sdEllipsoid(float3 p, float3 r)
     return k0 * (k0 - 1.0) / k1;
 }
 
+float sdRoundCone(float3 p, float r1, float r2, float h)
+{
+    float b = (r1 - r2) / h;
+    float a = sqrt(1.0 - b * b);
+    float2 q = float2(length(p.xz), p.y);
+    float k = dot(q, float2(-b, a));
+    if (k < 0.0) return length(q) - r1;
+    if (k > a * h) return length(q - float2(0.0, h)) - r2;
+    return dot(q, float2(a, b)) - r1;
+}
+
+float sdCappedCylinder(float3 p, float h, float r)
+{
+    float2 d = abs(float2(length(p.xz), p.y)) - float2(r, h);
+    return min(max(d.x, d.y), 0.0) + length(max(d, 0.0));
+}
+
+float sdTorus(float3 p, float2 t)
+{
+    float2 q = float2(length(p.xz) - t.x, p.y);
+    return length(q) - t.y;
+}
+
 // Returns float2(distance, materialID)
 // materialID: 1.0 = Carved Knight Body, 2.0 = Inner Eyeball
 float2 mapScene(float3 p)
@@ -55,8 +78,12 @@ float2 mapScene(float3 p)
     // Mirror across X for symmetric sculpting & eye carving
     float3 q = float3(abs(p.x), p.y, p.z);
 
+    float dBase = sdCappedCylinder(p - float3(0.0, -1.25, 0.0), 0.12, 0.72);
+    dBase = smin(dBase, sdTorus(p - float3(0.0, -1.10, 0.0), float2(0.62, 0.09)), 0.04);
+    dBase = smin(dBase, sdRoundCone(p - float3(0.0, -1.02, 0.0), 0.56, 0.36, 0.35), 0.06);
+
     // 1. Base & Neck
-    float dBase = sdCapsule(p, float3(0.0, -1.1, 0.0), float3(0.0, -0.85, 0.0), 0.65, 0.55);
+    //float dBase = sdCapsule(p, float3(0.0, -1.1, 0.0), float3(0.0, -0.85, 0.0), 0.65, 0.55);
     float dNeck = sdCapsule(p, float3(0.0, -0.85, -0.05), float3(0.0, 0.25, -0.15), 0.48, 0.34);
     float knight = smin(dBase, dNeck, 0.15);
 
