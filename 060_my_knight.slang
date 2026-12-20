@@ -131,8 +131,8 @@ float2 mapScene(float3 p)
 
     // 4. CARVE EYE SOCKETS (CSG Smooth Subtraction)
     // Positioned symmetrically using `q` (abs(p.x))
-    float3 eyePos = float3(0.21, 0.36, 0.22);
-    float dSocket = sdEllipsoid(q - eyePos, float3(0.11, 0.085, 0.13));
+    float3 eyePos = float3(0.23, 0.36, 0.23);
+    float dSocket = sdEllipsoid(q - eyePos, float3(0.01, 0.085, 0.03));
     
     // Brow ridge indentation for deeper carved look
     float dBrowCut = sdCapsule(q, float3(0.18, 0.43, 0.14), float3(0.22, 0.38, 0.32), 0.045, 0.035);
