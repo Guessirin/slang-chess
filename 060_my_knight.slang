@@ -114,14 +114,15 @@ float2 mapScene(float3 p)
     {
         float t = float(i) / 5.0;
         // Arc along the back of the neck up to the crown
-        float yPos = lerp(-0.62, 0.42, t);
+        float yPos = lerp(-0.55, 0.32, t);
         float zPos = -0.60 + sin(t * 3.14159) * -0.08 + t * 0.14;
         float size = lerp(0.14, 0.19, sin(t * 2.5 + 0.4));
 
         float3 qTuft = p - float3(0.0, yPos, zPos);
         qTuft.yz = mul(rot2D(-0.65 - t * 0.45), qTuft.yz);
         // Tapered fin/thorn tuft
-        float tuft = sdRoundCone(qTuft, size * 0.85, 0.015, size * 2.1);
+        //float tuft = sdRoundCone(qTuft, size * 0.85, 0.015, size * 2.1);
+        float tuft = sdRoundCone(qTuft, size * 0.015, size * 1.85, size * 2.1);
         tuft = max(tuft, abs(qTuft.x) - 0.055); // Flatten into a sharp mane ridge
         mane = smin(mane, tuft, 0.035);
     }
