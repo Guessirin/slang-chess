@@ -255,7 +255,7 @@ void imageMain(uint2 dispatchThreadID: SV_DispatchThreadID)
             else
             {
                 // Glossy dark obsidian eye inside the carved socket
-                float3 eyeColor = float3(0.08, 0.18, 0.28);
+                float3 eyeColor = float3(0.11, 0.11, 0.11);
                 col = eyeColor * (0.2 + 0.8 * diff) + spec * 0.95;
             }
         }
