@@ -245,7 +245,8 @@ void imageMain(uint2 dispatchThreadID: SV_DispatchThreadID)
         }
         
         // Background gradient
-        float3 color = lerp(float3(0.10, 0.11, 0.13), float3(0.18, 0.20, 0.24), 1.0 - uv.y);
+        //float3 color = lerp(float3(0.10, 0.11, 0.13), float3(0.18, 0.20, 0.24), 1.0 - uv.y);
+		float3 color = lerp(float3(0.10, 0.12, 0.16), float3(0.04, 0.05, 0.07), length(uv));
         
         if (hit)
         {
