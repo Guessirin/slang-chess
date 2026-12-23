@@ -272,7 +272,7 @@ void imageMain(uint2 dispatchThreadID: SV_DispatchThreadID)
             float3 normal = calcNormal(pos);
             
             // Evaluate procedural wood in the object's local coordinate space
-            float3 localPos = rotateObj(pos, time);
+            float3 localPos = rotateObj(normal, time);
             float3 albedo = evalWoodColor(localPos);
             
             // Lighting (Key directional + soft fill + subtle specular sheen)
