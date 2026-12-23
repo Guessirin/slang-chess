@@ -217,11 +217,14 @@ void imageMain(uint2 dispatchThreadID: SV_DispatchThreadID)
 		//float r = length(p)*0.75;
 		//vec2 uv = vec2(a / tau, r);
 		//float t = frame / 60.f;
-        vec2 uv = -p;
+        vec2 uv = p;
 
         // Camera setup
-        float3 ro = float3(0.0, 0.0, 3.2);
-        float3 rd = normalize(float3(uv.x, -uv.y, -1.5));
+        //float3 ro = float3(0.0, 0.0, 3.2);
+        //float3 rd = normalize(float3(uv.x, -uv.y, -1.5));
+        float3 ro = float3(0.0, 0.15, 3.3);
+        float3 rd = normalize(float3(uv, -1.4));
+
         
         // Raymarching loop
         float t = 0.0;
