@@ -196,13 +196,31 @@ float noise3D(float3 x)
 // 3D Procedural Wood Shader
 float3 evalWoodColor(float3 p)
 {
-    float fineGrain = noise3D(float3(p.x * 45.0, p.y * 4.0, p.z * 45.0));
+    //float fineGrain = noise3D(float3(p.x * 45.0, p.y * 4.0, p.z * 45.0));
     
-    float3 col = float3(0.18, 0.03, 0.03);
+    //float3 col = float3(0.18, 0.03, 0.03);
     
-    col *= (0.88 + 0.24 * fineGrain);
+    //col *= (0.88 + 0.24 * fineGrain);
     
-    return col;
+    //return col;
+        // Warp coordinates slightly so rings look organic rather than geometric
+    float n = noise3D(p * 2.5) * 0.4 + noise3D(p * 6.0) * 0.15;
+    float3 warped = p + float3(n, n * 0.5, n);
+
+    // Distance from the Y-axis creates concentric tree rings
+    float radialDist = length(warped.xz) * 14.0;
+    float rings = frac(radialDist + noise3D(p * 1.5) * 1.2);
+    
+    // Sharpen ring transition for latewood vs earlywood bands
+    float grain = smoothstep(0.15, 0.55, rings) * (1.0 - smoothstep(0.75, 0.95, rings));
+
+    // Fine fibrous streaks along the Y-axis
+    float fibers = noise3D(float3(p.x * 25.0, p.y * 2.0, p.z * 25.0)) * 0.15;
+
+    float3 lightWood = float3(0.18, 0.03, 0.03);
+    float3 darkWood  = float3(0.65, 0.05, 0.05);
+
+    return lerp(darkWood, lightWood, saturate(grain + fibers));
 }
 
 [shader("compute")]
@@ -254,7 +272,7 @@ void imageMain(uint2 dispatchThreadID: SV_DispatchThreadID)
             float3 normal = calcNormal(pos);
             
             // Evaluate procedural wood in the object's local coordinate space
-            float3 localPos = rotateObj(pos, time);
+            float3 localPos = rotateObj(normal, time);
             float3 albedo = evalWoodColor(localPos);
             
             // Lighting (Key directional + soft fill + subtle specular sheen)
