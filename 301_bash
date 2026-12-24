@@ -1,0 +1,1 @@
+slangc sphere.slang -target wgsl -entry imageMain -stage compute -o sphere.wgsl
