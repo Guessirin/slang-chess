@@ -1,1 +1,0 @@
-slangc shader.slang -target wgsl -o shader.wgsl
