@@ -1,2 +1,0 @@
-slangc sdf.slang -target wgsl -entry vertexMain -o sdf.vert.wgsl
-slangc sdf.slang -target wgsl -entry fragmentMain -o sdf.frag.wgsl
