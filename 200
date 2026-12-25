@@ -1,0 +1,23 @@
+// 1. Create a 16-byte buffer (e.g., for x, y, click state, padding)
+const mouseBuffer = device.createBuffer({
+  size: 16, 
+  usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+});
+
+// 2. Add it to your bind group at binding: 1
+const bindGroup = device.createBindGroup({
+  layout: pipeline.getBindGroupLayout(0),
+  entries: [
+    { binding: 0, resource: { buffer: timeBuffer } }, // Assuming time is at 0
+    { binding: 1, resource: { buffer: mouseBuffer } },
+  ],
+});
+
+// 3. Update the buffer inside your pointer event or render loop
+const mouseData = new Float32Array([0, 0, 0, 0]);
+canvas.addEventListener("pointermove", (e) => {
+  const rect = canvas.getBoundingClientRect();
+  mouseData[0] = (e.clientX - rect.left) / rect.width;  // Normalized X (0.0 to 1.0)
+  mouseData[1] = (e.clientY - rect.top) / rect.height;  // Normalized Y (0.0 to 1.0)
+  device.queue.writeBuffer(mouseBuffer, 0, mouseData);
+});
