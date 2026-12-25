@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Slang 3D SDF WebGPU Runner</title>
+  <style>
+    body { margin: 0; background: #111; display: flex; justify-content: center; align-items: center; height: 100vh; }
+    canvas { width: 800px; height: 600px; display: block; }
+  </style>
+</head>
+<body>
+  <canvas id="gpuCanvas" width="800" height="600"></canvas>
+
+  <script type="module">
+    const canvas = document.getElementById("gpuCanvas");
+    if (!navigator.gpu) throw new Error("WebGPU is not supported in this browser.");
+
+    const adapter = await navigator.gpu.requestAdapter();
+    const device = await adapter.requestDevice();
+    const context = canvas.getContext("webgpu");
+    const format = navigator.gpu.getPreferredCanvasFormat();
+    context.configure({ device, format, alphaMode: "opaque" });
+
+    // 1. Paste your compiled WGSL from Slang Playground here
+    const computeWGSL = /* wgsl */`
+      @group(0) @binding(0) var outputTexture : texture_storage_2d<rgba8unorm, write>;
+
+      // Simple 3D Sphere SDF fallback example (replace with your compiled Slang WGSL)
+      fn sdSphere(p: vec3<f32>, r: f32) -> f32 {
+        return length(p) - r;
+      }
+
+      @compute @workgroup_size(8, 8, 1)
+      fn imageMain(@builtin(global_invocation_id) id : vec3<uint>) {
+        let dims = textureDimensions(outputTexture);
+        if (id.x >= dims.x || id.y >= dims.y) { return; }
+
+        let uv = (vec2<f32>(id.xy) * 2.0 - vec2<f32>(dims)) / f32(dims.y);
+        let ro = vec3<f32>(0.0, 0.0, -3.0);
+        let rd = normalize(vec3<f32>(uv.x, -uv.y, 1.5));
+
+        var t = 0.0;
+        var hit = false;
+        for (var i = 0; i < 64; i++) {
+          let d = sdSphere(ro + rd * t, 1.0);
+          if (d < 0.001) { hit = true; break; }
+          t += d;
+          if (t > 20.0) { break; }
+        }
+
+        var col = vec3<f32>(0.05, 0.07, 0.1);
+        if (hit) {
+          let p = ro + rd * t;
+          let n = normalize(p);
+          let diff = max(dot(n, normalize(vec3<f32>(1.0, 1.0, -1.0))), 0.1);
+          col = vec3<f32>(0.2, 0.7, 0.9) * diff;
+        }
+        textureStore(outputTexture, vec2<i32>(id.xy), vec4<f32>(col, 1.0));
+      }
+    `;
+
+    // 2. Fullscreen pass to blit the compute storage texture onto the HTML canvas
+    const blitWGSL = /* wgsl */`
+      @group(0) @binding(0) var tex : texture_2d<f32>;
+      @group(0) @binding(1) var samp : sampler;
+
+      struct VSOut { @builtin(position) pos : vec4<f32>, @location(0) uv : vec2<f32> };
+
+      @vertex
+      fn vs(@builtin(vertex_index) idx : u32) -> VSOut {
+        var pos = array<vec2<f32>, 3>(vec2(-1.0, -1.0), vec2(3.0, -1.0), vec2(-1.0, 3.0));
+        var out : VSOut;
+        out.pos = vec4<f32>(pos[idx], 0.0, 1.0);
+        out.uv = vec2<f32>((pos[idx].x + 1.0) * 0.5, (1.0 - pos[idx].y) * 0.5);
+        return out;
+      }
+
+      @fragment
+      fn fs(in : VSOut) -> @location(0) vec4<f32> {
+        return textureSample(tex, samp, in.uv);
+      }
+    `;
+
+    const storageTex = device.createTexture({
+      size: [canvas.width, canvas.height],
+      format: "rgba8unorm",
+      usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING
+    });
+
+    const computePipeline = device.createComputePipeline({
+      layout: "auto",
+      compute: { module: device.createShaderModule({ code: computeWGSL }), entryPoint: "imageMain" }
+    });
+
+    const blitPipeline = device.createRenderPipeline({
+      layout: "auto",
+      vertex: { module: device.createShaderModule({ code: blitWGSL }), entryPoint: "vs" },
+      fragment: { module: device.createShaderModule({ code: blitWGSL }), entryPoint: "fs", targets: [{ format }] }
+    });
+
+    const computeBindGroup = device.createBindGroup({
+      layout: computePipeline.getBindGroupLayout(0),
+      entries: [{ binding: 0, resource: storageTex.createView() }]
+    });
+
+    const blitBindGroup = device.createBindGroup({
+      layout: blitPipeline.getBindGroupLayout(0),
+      entries: [
+        { binding: 0, resource: storageTex.createView() },
+        { binding: 1, resource: device.createSampler({ magFilter: "linear", minFilter: "linear" }) }
+      ]
+    });
+
+    function frame() {
+      const encoder = device.createCommandEncoder();
+
+      const cPass = encoder.beginComputePass();
+      cPass.setPipeline(computePipeline);
+      cPass.setBindGroup(0, computeBindGroup);
+      cPass.dispatchWorkgroups(Math.ceil(canvas.width / 8), Math.ceil(canvas.height / 8));
+      cPass.end();
+
+      const rPass = encoder.beginRenderPass({
+        colorAttachments: [{
+          view: context.getCurrentTexture().createView(),
+          loadOp: "clear", storeOp: "store"
+        }]
+      });
+      rPass.setPipeline(blitPipeline);
+      rPass.setBindGroup(0, blitBindGroup);
+      rPass.draw(3);
+      rPass.end();
+
+      device.queue.submit([encoder.finish()]);
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  </script>
+</body>
+</html>
