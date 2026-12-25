@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Slang Playground WGSL Runner</title>
+  <style>
+    body { margin: 0; background: #111; display: flex; justify-content: center; align-items: center; height: 100vh; }
+    canvas { border: 1px solid #333; max-width: 100%; max-height: 100%; }
+  </style>
+</head>
+<body>
+  <canvas id="canvas" width="512" height="512"></canvas>
+
+  <script type="module">
+    // 1. Paste your compiled WGSL output from Slang Playground here
+    const wgslCode = `
+      @group(0) @binding(0) var outputTexture : texture_storage_2d<rgba8unorm, write>;
+
+      @compute @workgroup_size(16, 16, 1)
+      fn imageMain(@builtin(global_invocation_id) dispatchThreadID : vec3<u32>) {
+          let dims = textureDimensions(outputTexture);
+          if (dispatchThreadID.x >= dims.x || dispatchThreadID.y >= dims.y) { return; }
+          let uv = vec2<f32>(dispatchThreadID.xy) / vec2<f32>(dims);
+          textureStore(outputTexture, dispatchThreadID.xy, vec4<f32>(uv.x, uv.y, 0.5, 1.0));
+      }
+    `;
+
+    // 2. Blit shader to draw the compute storage texture onto the HTML canvas
+    const blitWGSL = `
+      @group(0) @binding(0) var tex : texture_2d<f32>;
+      @group(0) @binding(1) var samp : sampler;
+
+      struct VSOut { @builtin(position) pos : vec4<f32>, @location(0) uv : vec2<f32> };
+
+      @vertex
+      fn vs(@builtin(vertex_index) idx : u32) -> VSOut {
+          var pos = array<vec2<f32>, 3>(vec2(-1.0, -1.0), vec2(3.0, -1.0), vec2(-1.0, 3.0));
+          var out : VSOut;
+          out.pos = vec4<f32>(pos[idx], 0.0, 1.0);
+          out.uv = pos[idx] * 0.5 + 0.5;
+          out.uv.y = 1.0 - out.uv.y;
+          return out;
+      }
+
+      @fragment
+      fn fs(in : VSOut) -> @location(0) vec4<f32> {
+          return textureSample(tex, samp, in.uv);
+      }
+    `;
+
+    async function init() {
+      if (!navigator.gpu) {
+        document.body.innerHTML = "<h2 style='color:white'>WebGPU is not supported in this browser.</h2>";
+        return;
+      }
+
+      const adapter = await navigator.gpu.requestAdapter();
+      const device = await adapter.requestDevice();
+
+      const canvas = document.getElementById("canvas");
+      const context = canvas.getContext("webgpu");
+      const format = navigator.gpu.getPreferredCanvasFormat();
+      context.configure({ device, format });
+
+      // Storage texture matching Slang Playground's `outputTexture`
+      const storageTex = device.createTexture({
+        size: [canvas.width, canvas.height],
+        format: "rgba8unorm",
+        usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING
+      });
+
+      // Compute Pipeline (Slang Shader)
+      const computeModule = device.createShaderModule({ code: wgslCode });
+      const computePipeline = device.createComputePipeline({
+        layout: "auto",
+        compute: { module: computeModule, entryPoint: "imageMain" } // Verify entryPoint matches your compiled WGSL
+      });
+
+      const computeBindGroup = device.createBindGroup({
+        layout: computePipeline.getBindGroupLayout(0),
+        entries: [{ binding: 0, resource: storageTex.createView() }]
+      });
+
+      // Render Pipeline (Blit to Canvas)
+      const blitModule = device.createShaderModule({ code: blitWGSL });
+      const renderPipeline = device.createRenderPipeline({
+        layout: "auto",
+        vertex: { module: blitModule, entryPoint: "vs" },
+        fragment: { module: blitModule, entryPoint: "fs", targets: [{ format }] }
+      });
+
+      const sampler = device.createSampler({ magFilter: "linear", minFilter: "linear" });
+      const renderBindGroup = device.createBindGroup({
+        layout: renderPipeline.getBindGroupLayout(0),
+        entries: [
+          { binding: 0, resource: storageTex.createView() },
+          { binding: 1, resource: sampler }
+        ]
+      });
+
+      function frame() {
+        const encoder = device.createCommandEncoder();
+
+        // Run Slang compute shader
+        const pass = encoder.beginComputePass();
+        pass.setPipeline(computePipeline);
+        pass.setBindGroup(0, computeBindGroup);
+        pass.dispatchWorkgroups(Math.ceil(canvas.width / 16), Math.ceil(canvas.height / 16));
+        pass.end();
+
+        // Draw texture to screen
+        const renderPass = encoder.beginRenderPass({
+          colorAttachments: [{
+            view: context.getCurrentTexture().createView(),
+            loadOp: "clear",
+            storeOp: "store"
+          }]
+        });
+        renderPass.setPipeline(renderPipeline);
+        renderPass.setBindGroup(0, renderBindGroup);
+        renderPass.draw(3);
+        renderPass.end();
+
+        device.queue.submit([encoder.finish()]);
+        requestAnimationFrame(frame);
+      }
+
+      requestAnimationFrame(frame);
+    }
+
+    init();
+  </script>
+</body>
+</html>
