@@ -1,0 +1,9 @@
+@group(0) @binding(0) var<uniform> u_time: f32;
+@group(0) @binding(1) var<uniform> u_mouse: vec4<f32>; // xy = current, zw = click
+
+@fragment
+fn fs_main(@builtin(position) fragCoord: vec4<f32>) -> @location(0) vec4<f32> {
+    let dist = distance(fragCoord.xy, u_mouse.xy);
+    let glow = smoothstep(50.0, 0.0, dist);
+    return vec4<f32>(glow, 0.2, 0.5, 1.0);
+}
